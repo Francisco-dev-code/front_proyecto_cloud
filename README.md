@@ -17,7 +17,7 @@ cd backend
 .\levantar-todo.ps1          # Linux / macOS: ./levantar-todo.sh
 ```
 
-Después abre http://localhost:8088. En el README del backend están los requisitos, los usuarios de prueba y qué hacer en equipos con poca memoria.
+Después abre http://localhost:8088. La guía completa para una primera instalación (requisitos, memoria, usuarios de prueba y problemas comunes) está en el backend: [docs/instalacion.md](https://github.com/maxiromeroV05/backend-biblioteca/blob/main/docs/instalacion.md).
 
 ## Cómo funciona
 
