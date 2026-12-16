@@ -1,20 +1,19 @@
-// Plantilla: copia los valores reales a environment.ts.
-// `apiUrl` es la URL BASE (sin /api). Los servicios agregan /api/{recurso}.
+// Plantilla: copia los valores reales de Firebase a environment.ts.
+// `apiUrl` es la URL BASE del API Manager (sin /api); vacío = mismo origen.
 export const environment = {
   production: false,
-  apiUrl: 'https://TU_API_GATEWAY_ID.execute-api.us-east-1.amazonaws.com',
-  // Bases de los microservicios administradores (sin /api).
-  kafkaAdminUrl: 'https://TU_API_GATEWAY_ID.execute-api.us-east-1.amazonaws.com',
-  rabbitAdminUrl: 'https://TU_API_GATEWAY_ID.execute-api.us-east-1.amazonaws.com',
-  // Consola visual de Kafka (solo enlace; el front no consume su API).
+  apiUrl: '',
+  kafkaAdminUrl: '',
+  rabbitAdminUrl: '',
   kafkaUiUrl: 'http://localhost:8085',
-  entra: {
+  // IDaaS: Firebase Authentication (Firebase console > Configuración del proyecto > Tus apps > Web).
+  // La configuración web de Firebase es pública (identifica el proyecto, no da acceso);
+  // la seguridad la dan las reglas de Firebase y la validación del JWT en gateway y backend.
+  firebase: {
     enabled: true,
-    // true si el tenant permite auto-registro (Entra External ID). Si es false, «Crear cuenta» usa el login normal.
-    selfSignUp: true,
-    clientId: 'TU_ANGULAR_CLIENT_ID',
-    tenantId: 'TU_TENANT_ID',
-    redirectUri: 'http://localhost:4200',
-    apiScope: 'api://TU_API_CLIENT_ID/recurso.read',
+    apiKey: 'TU_FIREBASE_API_KEY',
+    authDomain: 'TU_PROYECTO.firebaseapp.com',
+    projectId: 'TU_PROYECTO',
+    appId: 'TU_FIREBASE_APP_ID',
   },
 };

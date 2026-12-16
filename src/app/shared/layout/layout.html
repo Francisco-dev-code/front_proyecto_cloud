@@ -1,69 +1,68 @@
 <mat-sidenav-container class="contenedor">
-  <mat-sidenav
-    [mode]="modoSidenav()"
-    [opened]="abiertoPorDefecto()"
-    class="sidenav"
-  >
-    <div class="marca">
-      <mat-icon>local_library</mat-icon>
-      <span>Biblioteca</span>
-    </div>
+  <mat-sidenav #sidenav [mode]="modoSidenav()" [opened]="abiertoPorDefecto()" class="sidenav">
+    <a class="marca" routerLink="/inicio" (click)="esMovil() && sidenav.close()">
+      <mat-icon class="marca-icono">local_library</mat-icon>
+      <span class="marca-texto">Biblioteca</span>
+    </a>
 
-    <mat-nav-list>
-      @for (item of menu; track item.ruta) {
-        <a
-          mat-list-item
-          [routerLink]="item.ruta"
-          routerLinkActive="activo"
-        >
-          <mat-icon matListItemIcon>{{ item.icono }}</mat-icon>
-          <span matListItemTitle>{{ item.etiqueta }}</span>
-        </a>
+    <nav class="navegacion" aria-label="Secciones">
+      @for (grupo of grupos; track grupo.titulo) {
+        <div class="grupo">
+          @if (grupo.titulo) {
+            <p class="grupo-titulo">{{ grupo.titulo }}</p>
+          }
+          @for (item of grupo.items; track item.ruta) {
+            <a
+              class="enlace"
+              [routerLink]="item.ruta"
+              routerLinkActive="activo"
+              ariaCurrentWhenActive="page"
+              (click)="esMovil() && sidenav.close()"
+            >
+              <mat-icon>{{ item.icono }}</mat-icon>
+              <span>{{ item.etiqueta }}</span>
+            </a>
+          }
+        </div>
       }
-    </mat-nav-list>
+    </nav>
   </mat-sidenav>
 
-  <mat-sidenav-content>
-    <mat-toolbar color="primary" class="toolbar">
-      <span class="titulo">Sistema de Gestión de Biblioteca</span>
+  <mat-sidenav-content class="principal">
+    <header class="barra">
+      @if (esMovil()) {
+        <button mat-icon-button type="button" (click)="sidenav.toggle()" aria-label="Abrir menú">
+          <mat-icon>menu</mat-icon>
+        </button>
+      }
 
       <span class="separador-toolbar"></span>
 
       @if (auth.isEnabled) {
         @if (auth.isAuthenticated) {
-          <span class="usuario-autenticado">
-            {{ auth.account?.username }}
+          <span class="usuario-autenticado" [title]="auth.account?.username ?? ''">
+            <mat-icon class="usuario-icono">account_circle</mat-icon>
+            <span class="usuario-correo">{{ auth.account?.username }}</span>
+            @if (auth.rol) {
+              <span class="rol-usuario" [attr.data-rol]="auth.rol">{{ etiquetaRol(auth.rol) }}</span>
+            }
           </span>
 
-          <button
-            mat-button
-            type="button"
-            (click)="auth.logout()"
-          >
+          <button mat-button type="button" (click)="auth.logout()">
             <mat-icon>logout</mat-icon>
             Cerrar sesión
           </button>
         } @else {
-          <a mat-button routerLink="/registro">
-            <mat-icon>person_add</mat-icon>
-            Registrarse
-          </a>
-
-          <button
-            mat-stroked-button
-            type="button"
-            (click)="auth.login(router.url)"
-          >
+          <a mat-button routerLink="/registro" [queryParams]="{ modo: 'crear' }">Crear cuenta</a>
+          <button mat-flat-button type="button" (click)="auth.login(router.url)">
             <mat-icon>login</mat-icon>
             Iniciar sesión
           </button>
         }
       } @else {
-        <span class="modo-demo">
-          Modo demo
-        </span>
+        <span class="modo-demo">Login no configurado</span>
       }
-    </mat-toolbar>
+    </header>
 
     <main class="contenido">
       <router-outlet />

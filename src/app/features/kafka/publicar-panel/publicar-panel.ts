@@ -121,7 +121,6 @@ export class PublicarPanelComponent implements OnInit {
     if (!topic) return;
 
     const v = this.formulario.getRawValue();
-    const claims = this.auth.account?.idTokenClaims as Record<string, unknown> | undefined;
     const evento: EventoMensajeria = {
       id: v.id.trim() || this.uuid(),
       tipo: v.tipo,
@@ -129,7 +128,7 @@ export class PublicarPanelComponent implements OnInit {
       contenido: v.contenido,
       fechaEnvio: new Date().toISOString(),
       correlationId: v.correlationId.trim() || this.uuid(),
-      usuario: (claims?.['preferred_username'] as string) || this.auth.account?.username || null,
+      usuario: this.auth.account?.username ?? null,
     };
 
     this.enviando.set(true);

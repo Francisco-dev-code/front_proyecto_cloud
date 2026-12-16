@@ -1,55 +1,137 @@
-import { Injectable, inject } from '@angular/core';
-import { AccountInfo, AuthenticationResult, PromptValue } from '@azure/msal-browser';
-import { MsalService } from '@azure/msal-angular';
+import { Injectable, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Router } from '@angular/router';
+import { FirebaseError, initializeApp } from 'firebase/app';
+import {
+  Auth,
+  GoogleAuthProvider,
+  User,
+  createUserWithEmailAndPassword,
+  getAuth,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut
+} from 'firebase/auth';
 import { environment } from '../../../environments/environment';
+import { firebaseConfigurado } from './auth.config';
 
-const CLAVE_RETURN_URL = 'auth.returnUrl';
+/** Datos mínimos del usuario autenticado que usa la interfaz. */
+export interface CuentaUsuario {
+  uid: string;
+  /** Email del usuario (se muestra en la barra y viaja como "usuario" en los eventos). */
+  username: string;
+  nombre: string | null;
+  proveedor: string;
+}
 
+export type RolUsuario = 'ADMIN' | 'TRABAJADOR' | 'INVITADO';
+
+/**
+ * Autenticación con Firebase Authentication (IDaaS).
+ * - Google: flujo OAuth 2.0 / OpenID Connect en ventana emergente.
+ * - Email y contraseña: cuentas propias del proyecto Firebase.
+ * En ambos casos Firebase entrega un ID token (JWT RS256) que el interceptor envía
+ * como Bearer al API Manager. El SDK lo renueva solo antes de que venza (1 h).
+ */
 @Injectable({
   providedIn: 'root'
 })
 export class AuthService {
-  private readonly msal = inject(MsalService);
+  private readonly router = inject(Router);
+  private readonly http = inject(HttpClient);
+  private readonly rolActual = signal<RolUsuario | null>(null);
+  private readonly auth: Auth | null;
+  private readonly usuario = signal<User | null>(null);
+  private readonly sesionLista: Promise<void>;
 
-  get isEnabled(): boolean {
-    return environment.entra.enabled;
-  }
-
-  get account(): AccountInfo | null {
-    if (!this.isEnabled) {
-      return null;
+  constructor() {
+    if (!firebaseConfigurado()) {
+      console.warn('Firebase no está configurado: completa environment.firebase para habilitar el login.');
+      this.auth = null;
+      this.sesionLista = Promise.resolve();
+      return;
     }
 
-    return (
-      this.msal.instance.getActiveAccount() ??
-      this.msal.instance.getAllAccounts()[0] ??
-      null
-    );
+    const { apiKey, authDomain, projectId, appId } = environment.firebase;
+    this.auth = getAuth(initializeApp({ apiKey, authDomain, projectId, appId }));
+    onAuthStateChanged(this.auth, (user) => {
+      this.usuario.set(user);
+      this.cargarRol(user);
+    });
+    // Firebase restaura la sesión guardada de forma asíncrona al cargar la página.
+    this.sesionLista = this.auth.authStateReady();
+  }
+
+  get isEnabled(): boolean {
+    return this.auth !== null;
   }
 
   get isAuthenticated(): boolean {
-    if (!this.isEnabled) {
-      return false;
+    return this.usuario() !== null;
+  }
+
+  get account(): CuentaUsuario | null {
+    const u = this.usuario();
+    if (!u) {
+      return null;
     }
-
-    return this.account !== null;
+    return {
+      uid: u.uid,
+      username: u.email ?? u.uid,
+      nombre: u.displayName,
+      proveedor: u.providerData[0]?.providerId ?? 'password'
+    };
   }
 
-  /** Inicia sesión con Microsoft Entra ID (contraseña + Microsoft Authenticator si el tenant lo exige). */
+  /** Rol que asigna el API Manager (GET /api/me); null mientras carga o sin sesión. */
+  get rol(): RolUsuario | null {
+    return this.rolActual();
+  }
+
+  /** Espera a que Firebase restaure (o descarte) la sesión guardada. */
+  esperarSesion(): Promise<void> {
+    return this.sesionLista;
+  }
+
+  /** Lleva a la pantalla de acceso en modo "iniciar sesión". */
   login(returnUrl = '/inicio'): void {
-    this.iniciarRedirect(returnUrl, false);
+    this.irAAcceso('login', returnUrl);
   }
 
-  /** Crea una cuenta nueva (auto-registro) y luego inicia sesión. */
+  /** Lleva a la pantalla de acceso en modo "crear cuenta". */
   registrarse(returnUrl = '/inicio'): void {
-    this.iniciarRedirect(returnUrl, true);
+    this.irAAcceso('crear', returnUrl);
   }
 
-  /** Devuelve (una sola vez) la ruta a la que había que volver tras autenticarse. */
-  consumirReturnUrl(): string | null {
-    const url = sessionStorage.getItem(CLAVE_RETURN_URL);
-    sessionStorage.removeItem(CLAVE_RETURN_URL);
-    return this.esRutaInterna(url) ? url : null;
+  async iniciarConGoogle(): Promise<void> {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    await signInWithPopup(this.requerirAuth(), provider);
+  }
+
+  async iniciarConCorreo(email: string, clave: string): Promise<void> {
+    await signInWithEmailAndPassword(this.requerirAuth(), email.trim(), clave);
+  }
+
+  async crearCuenta(email: string, clave: string): Promise<void> {
+    await createUserWithEmailAndPassword(this.requerirAuth(), email.trim(), clave);
+  }
+
+  logout(): void {
+    if (!this.auth) {
+      return;
+    }
+    void signOut(this.auth).then(() => this.router.navigateByUrl('/inicio'));
+  }
+
+  /** ID token vigente (Firebase lo renueva si está por vencer). */
+  async acquireToken(): Promise<string> {
+    const user = this.auth?.currentUser;
+    if (!user) {
+      throw new Error('No existe una sesión autenticada en Firebase.');
+    }
+    return user.getIdToken();
   }
 
   /** Solo se aceptan rutas internas ("/libros"), nunca URLs externas. */
@@ -57,52 +139,48 @@ export class AuthService {
     return !!url && url.startsWith('/') && !url.startsWith('//');
   }
 
-  private iniciarRedirect(returnUrl: string, crearCuenta: boolean): void {
-    if (!this.isEnabled) {
-      console.warn(
-        'Microsoft Entra ID está deshabilitado. Configura environment.entra antes del login real.'
-      );
+  /** Traduce los códigos de error de Firebase a un mensaje para el usuario. */
+  mensajeError(error: unknown): string {
+    const codigo = error instanceof FirebaseError ? error.code : '';
+    const mensajes: Record<string, string> = {
+      'auth/invalid-credential': 'Email o contraseña incorrectos.',
+      'auth/invalid-email': 'El email no es válido.',
+      'auth/user-disabled': 'La cuenta está deshabilitada.',
+      'auth/email-already-in-use': 'Ya existe una cuenta con ese email.',
+      'auth/weak-password': 'La contraseña debe tener al menos 6 caracteres.',
+      'auth/too-many-requests': 'Demasiados intentos. Espera un momento e inténtalo de nuevo.',
+      'auth/popup-closed-by-user': 'Se cerró la ventana de Google antes de terminar.',
+      'auth/popup-blocked': 'El navegador bloqueó la ventana emergente de Google.',
+      'auth/unauthorized-domain':
+        'Este dominio no está autorizado en Firebase (Authentication > Settings > Authorized domains).',
+      'auth/operation-not-allowed': 'Ese método de inicio de sesión no está habilitado en Firebase.',
+      'auth/network-request-failed': 'No hay conexión con Firebase.'
+    };
+    return mensajes[codigo] ?? 'No se pudo completar el inicio de sesión.';
+  }
+
+  /** El rol lo decide el backend (por email); el front solo lo muestra. */
+  private cargarRol(user: User | null): void {
+    this.rolActual.set(null);
+    if (!user) {
       return;
     }
-
-    if (this.esRutaInterna(returnUrl)) {
-      sessionStorage.setItem(CLAVE_RETURN_URL, returnUrl);
-    }
-
-    void this.msal.loginRedirect({
-      scopes: environment.entra.apiScope ? [environment.entra.apiScope] : [],
-      ...(crearCuenta && environment.entra.selfSignUp
-        ? { prompt: PromptValue.CREATE }
-        : {})
+    const base = environment.apiUrl.replace(/\/+$/, '');
+    this.http.get<{ rol: RolUsuario }>(`${base}/api/me`).subscribe({
+      next: (respuesta) => this.rolActual.set(respuesta.rol),
+      error: () => this.rolActual.set(null)
     });
   }
 
-  logout(): void {
-    if (!this.isEnabled) {
-      console.warn(
-        'Microsoft Entra ID está deshabilitado. No hay una sesión real para cerrar.'
-      );
-      return;
-    }
-
-    this.msal.logoutRedirect({
-      postLogoutRedirectUri: environment.entra.redirectUri
-    });
+  private irAAcceso(modo: 'login' | 'crear', returnUrl: string): void {
+    const destino = this.esRutaInterna(returnUrl) && !returnUrl.startsWith('/registro') ? returnUrl : '/inicio';
+    void this.router.navigate(['/registro'], { queryParams: { modo, returnUrl: destino } });
   }
 
-  /** Token silencioso para las peticiones; nunca dispara un login automático. */
-  acquireToken(): Promise<AuthenticationResult> {
-    const account = this.account;
-
-    if (!this.isEnabled || !account) {
-      return Promise.reject(
-        new Error('No existe una sesión autenticada con Microsoft Entra ID.')
-      );
+  private requerirAuth(): Auth {
+    if (!this.auth) {
+      throw new Error('Firebase no está configurado.');
     }
-
-    return this.msal.instance.acquireTokenSilent({
-      account,
-      scopes: [environment.entra.apiScope]
-    });
+    return this.auth;
   }
 }

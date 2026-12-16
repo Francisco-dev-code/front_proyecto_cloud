@@ -1,0 +1,35 @@
+// Tema Material 3 propio de la biblioteca (reemplaza el prearmado indigo-pink).
+// Paleta generada con `ng generate @angular/material:theme-color` (ver _theme-colors.scss).
+@use '@angular/material' as mat;
+@use './theme-colors' as colores;
+
+$tema: mat.define-theme((
+  color: (
+    theme-type: light,
+    primary: colores.$primary-palette,
+    tertiary: colores.$tertiary-palette,
+  ),
+  typography: (
+    plain-family: 'Public Sans, system-ui, sans-serif',
+    brand-family: 'Literata, Georgia, serif',
+  ),
+  density: (
+    scale: 0,
+  ),
+));
+
+html {
+  @include mat.all-component-themes($tema);
+  @include mat.system-level-colors($tema);
+  @include mat.system-level-typography($tema);
+  // Mantiene funcionando color="primary" / color="warn" en chips y botones existentes.
+  @include mat.color-variants-backwards-compatibility($tema);
+
+  // Botones rectangulares suaves (la píldora M3 no calza con tablas densas).
+  @include mat.button-overrides((
+    filled-container-shape: 8px,
+    outlined-container-shape: 8px,
+    text-container-shape: 8px,
+    protected-container-shape: 8px,
+  ));
+}

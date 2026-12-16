@@ -1,35 +1,60 @@
-<h1>Panel general</h1>
+<section class="portada">
+  <h1 class="portada-titulo">
+    @if (autenticado()) {
+      Hola{{ nombre() ? ', ' + nombre() : '' }}
+    } @else {
+      Catálogo abierto de la biblioteca
+    }
+  </h1>
+  <p class="portada-texto">
+    @if (autenticado()) {
+      Este es el estado de la colección y de los préstamos en este momento.
+    } @else {
+      Explora libros, autores y categorías sin cuenta. Para pedir préstamos o gestionar la colección, inicia sesión.
+    }
+  </p>
+  @if (!autenticado()) {
+    <div class="portada-acciones">
+      <a mat-flat-button routerLink="/libros"><mat-icon>menu_book</mat-icon> Ver libros</a>
+      <a mat-button routerLink="/registro" [queryParams]="{ modo: 'login' }">Iniciar sesión</a>
+    </div>
+  }
+</section>
 
-@if (!autenticado()) {
-  <section class="bienvenida">
-    <mat-icon class="bienvenida-icono">local_library</mat-icon>
-    <div>
-      <h2>Bienvenido a tu biblioteca</h2>
-      <p>
-        Explora libremente libros, autores y categorías. Para ver préstamos,
-        notificaciones y datos de usuarios, inicia sesión cuando quieras.
-      </p>
+<section class="indice" aria-label="Resumen de la colección">
+  @for (tarjeta of tarjetas(); track tarjeta.etiqueta) {
+    @if (autenticado() || tarjeta.publica) {
+      <a [routerLink]="tarjeta.ruta" class="indice-item">
+        <span class="indice-valor">{{ tarjeta.valor }}</span>
+        <span class="indice-etiqueta">
+          <mat-icon>{{ tarjeta.icono }}</mat-icon>
+          {{ tarjeta.etiqueta }}
+        </span>
+      </a>
+    }
+  }
+</section>
+
+@if (autenticado()) {
+  <section class="atajos">
+    <h2>Atajos</h2>
+    <div class="atajos-lista">
+      <a routerLink="/prestamos" class="atajo">
+        <mat-icon>swap_horiz</mat-icon>
+        <span><strong>Registrar un préstamo</strong> o marcar una devolución</span>
+      </a>
+      <a routerLink="/libros" class="atajo">
+        <mat-icon>library_add</mat-icon>
+        <span><strong>Agregar un libro</strong> al catálogo</span>
+      </a>
+      <a routerLink="/mensajeria" class="atajo">
+        <mat-icon>hub</mat-icon>
+        <span><strong>Revisar colas y DLQ</strong> de RabbitMQ</span>
+      </a>
+      <a routerLink="/kafka" class="atajo">
+        <mat-icon>stream</mat-icon>
+        <span><strong>Ver tópicos y eventos</strong> de Kafka</span>
+      </a>
     </div>
   </section>
-
-  <p class="pista">
-    <mat-icon>login</mat-icon>
-    Inicia sesión desde el botón de arriba a la derecha cuando quieras gestionar los datos.
-  </p>
-} @else {
-<p class="subtitulo">Resumen del estado actual de la biblioteca.</p>
-
-<div class="grilla">
-  @for (tarjeta of tarjetas(); track tarjeta.etiqueta) {
-    <a [routerLink]="tarjeta.ruta" class="enlace-tarjeta">
-      <mat-card class="tarjeta">
-        <mat-card-content>
-          <mat-icon class="icono">{{ tarjeta.icono }}</mat-icon>
-          <div class="valor">{{ tarjeta.valor }}</div>
-          <div class="etiqueta">{{ tarjeta.etiqueta }}</div>
-        </mat-card-content>
-      </mat-card>
-    </a>
-  }
-</div>
 }

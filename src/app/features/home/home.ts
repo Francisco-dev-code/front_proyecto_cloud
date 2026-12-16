@@ -4,9 +4,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
-import { MsalBroadcastService } from '@azure/msal-angular';
-import { InteractionStatus } from '@azure/msal-browser';
-import { filter, forkJoin } from 'rxjs';
+import { forkJoin } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { LibroService } from '../../core/services/libro.service';
 import { AutorService } from '../../core/services/autor.service';
@@ -19,6 +17,8 @@ interface Tarjeta {
   valor: number;
   icono: string;
   ruta: string;
+  /** Visible sin sesión (el catálogo es público). */
+  publica: boolean;
 }
 
 @Component({
@@ -32,7 +32,6 @@ interface Tarjeta {
 export class HomeComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   protected readonly auth = inject(AuthService);
-  private readonly msalBroadcast = inject(MsalBroadcastService);
   private readonly libroService = inject(LibroService);
   private readonly autorService = inject(AutorService);
   private readonly categoriaService = inject(CategoriaService);
@@ -40,29 +39,27 @@ export class HomeComponent implements OnInit {
   private readonly prestamoService = inject(PrestamoService);
 
   protected readonly tarjetas = signal<Tarjeta[]>([
-    { etiqueta: 'Libros', valor: 0, icono: 'menu_book', ruta: '/libros' },
-    { etiqueta: 'Autores', valor: 0, icono: 'person', ruta: '/autores' },
-    { etiqueta: 'Categorías', valor: 0, icono: 'category', ruta: '/categorias' },
-    { etiqueta: 'Usuarios', valor: 0, icono: 'group', ruta: '/usuarios' },
-    { etiqueta: 'Préstamos activos', valor: 0, icono: 'assignment_return', ruta: '/prestamos' }
+    { etiqueta: 'Libros', valor: 0, icono: 'menu_book', ruta: '/libros', publica: true },
+    { etiqueta: 'Autores', valor: 0, icono: 'history_edu', ruta: '/autores', publica: true },
+    { etiqueta: 'Categorías', valor: 0, icono: 'category', ruta: '/categorias', publica: true },
+    { etiqueta: 'Lectores', valor: 0, icono: 'badge', ruta: '/usuarios', publica: false },
+    { etiqueta: 'Préstamos activos', valor: 0, icono: 'swap_horiz', ruta: '/prestamos', publica: false }
   ]);
 
   protected readonly autenticado = signal(false);
+  /** Parte local del email (antes de @) para el saludo. */
+  protected readonly nombre = signal<string | null>(null);
   private cargado = false;
 
   ngOnInit(): void {
-    // Se reevalúa cuando MSAL termina cualquier interacción (p. ej. al volver del login).
-    this.msalBroadcast.inProgress$
-      .pipe(
-        filter((estado) => estado === InteractionStatus.None),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe(() => this.evaluarSesion());
+    // Firebase restaura la sesión guardada de forma asíncrona: se espera antes de cargar.
+    void this.auth.esperarSesion().then(() => this.evaluarSesion());
   }
 
   private evaluarSesion(): void {
     const activa = !this.auth.isEnabled || this.auth.isAuthenticated;
     this.autenticado.set(activa);
+    this.nombre.set(this.auth.account?.nombre ?? this.auth.account?.username.split('@')[0] ?? null);
 
     // El catálogo es público; los datos privados se cargan aparte si hay sesión.
     if (!this.cargado) {
@@ -81,20 +78,22 @@ export class HomeComponent implements OnInit {
       .subscribe({
         next: ({ libros, autores, categorias }) => {
           const publicas: Tarjeta[] = [
-            { etiqueta: 'Libros', valor: libros.length, icono: 'menu_book', ruta: '/libros' },
-            { etiqueta: 'Autores', valor: autores.length, icono: 'person', ruta: '/autores' },
+            { etiqueta: 'Libros', valor: libros.length, icono: 'menu_book', ruta: '/libros', publica: true },
+            { etiqueta: 'Autores', valor: autores.length, icono: 'history_edu', ruta: '/autores', publica: true },
             {
               etiqueta: 'Categorías',
               valor: categorias.length,
               icono: 'category',
-              ruta: '/categorias'
+              ruta: '/categorias',
+              publica: true
             },
-            { etiqueta: 'Usuarios', valor: 0, icono: 'group', ruta: '/usuarios' },
+            { etiqueta: 'Lectores', valor: 0, icono: 'badge', ruta: '/usuarios', publica: false },
             {
               etiqueta: 'Préstamos activos',
               valor: 0,
-              icono: 'assignment_return',
-              ruta: '/prestamos'
+              icono: 'swap_horiz',
+              ruta: '/prestamos',
+              publica: false
             }
           ];
           this.tarjetas.set(publicas);
@@ -119,12 +118,13 @@ export class HomeComponent implements OnInit {
         next: ({ usuarios, prestamos }) =>
           this.tarjetas.set([
             ...publicas.slice(0, 3),
-            { etiqueta: 'Usuarios', valor: usuarios.length, icono: 'group', ruta: '/usuarios' },
+            { etiqueta: 'Lectores', valor: usuarios.length, icono: 'badge', ruta: '/usuarios', publica: false },
             {
               etiqueta: 'Préstamos activos',
               valor: prestamos.filter((p) => p.estado !== 'DEVUELTO').length,
-              icono: 'assignment_return',
-              ruta: '/prestamos'
+              icono: 'swap_horiz',
+              ruta: '/prestamos',
+              publica: false
             }
           ]),
         error: () => {

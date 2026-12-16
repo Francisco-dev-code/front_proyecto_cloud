@@ -6,7 +6,7 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { throwError } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
-import { environment } from '../../../environments/environment';
+import { esUrlApi } from '../auth/auth.config';
 
 /**
  * La navegación por el sitio es libre, pero cualquier solicitud a /api/* de la API,
@@ -21,19 +21,13 @@ export const authRequiredInterceptor: HttpInterceptorFn = (request, next) => {
     return next(request);
   }
 
-  const bases = [
-    environment.apiUrl,
-    environment.kafkaAdminUrl,
-    environment.rabbitAdminUrl
-  ].map((base) => base.replace(/\/+$/, ''));
-
-  if (!bases.some((base) => request.url.startsWith(`${base}/api/`))) {
+  if (!esUrlApi(request.url)) {
     return next(request);
   }
 
   if (!router.url.startsWith('/registro')) {
     void router.navigate(['/registro'], {
-      queryParams: { returnUrl: router.url }
+      queryParams: { modo: 'login', returnUrl: router.url }
     });
   }
 

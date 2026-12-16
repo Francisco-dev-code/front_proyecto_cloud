@@ -1,5 +1,8 @@
 # Pedidos360 / Biblioteca — Frontend (Angular 21 + Angular Material)
 
+> **Actualización EFT (15-12-2026):** el login ahora usa **Firebase Authentication** (Google con OAuth 2.0/OIDC, o email y contraseña) en vez de Microsoft Entra ID. Todas las llamadas pasan por el API Manager `biblioteca-gateway`. Configura el bloque `firebase` en `src/environments/environment.ts`. `npm start` usa `proxy.conf.json` hacia el gateway (`localhost:8090`), y en Docker nginx hace lo mismo (`Dockerfile`, `nginx.conf`). Detalle y justificación: `FIREBASE-Y-GATEWAY.md` en el repo del backend. `CONFIGURACION-ENTRA-FRONTEND.md` queda solo como referencia histórica.
+
+
 Frontend standalone de Angular con login mediante **Microsoft Entra ID (MSAL)**. Consume el backend Spring Boot a través de **AWS API Gateway** enviando el JWT en cada llamada.
 
 ## Módulos

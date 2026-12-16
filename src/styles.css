@@ -1,73 +1,138 @@
-/* Estilos globales de la aplicación */
+/* Estilos globales de la aplicación. Los colores de los componentes Material vienen
+   de theme.scss; aquí van los tokens propios y los ajustes de lectura. */
 :root {
-  --app-primary: #1f4e79;
-  --app-primary-dark: #163a5a;
-  --app-primary-soft: #eaf2f9;
-  --app-accent: #0b7285;
-  --app-text: #1f2933;
-  --app-muted: #5f7282;
-  --app-bg: #f4f7fb;
-  --app-border: #dbe6ef;
-  --app-radius: 14px;
-  --app-shadow: 0 6px 20px rgba(31, 78, 121, 0.08);
+  --app-verde: #1f4d3a;          /* verde biblioteca: barra lateral y acciones */
+  --app-verde-hondo: #163a2c;
+  --app-laton: #b7862b;          /* latón: solo marca la sección activa */
+  --app-papel: #f4f6f3;          /* fondo */
+  --app-tinta: #1a2421;          /* texto */
+  --app-piedra: #5b6862;         /* texto secundario */
+  --app-linea: #dce2dd;          /* bordes y filetes */
+  --app-radius: 10px;
+
+  /* Alias de los nombres anteriores, usados por los componentes existentes. */
+  --app-primary: var(--app-verde);
+  --app-primary-dark: var(--app-verde-hondo);
+  --app-primary-soft: #e6eee9;
+  --app-accent: var(--app-verde);
+  --app-text: var(--app-tinta);
+  --app-muted: var(--app-piedra);
+  --app-bg: var(--app-papel);
+  --app-border: var(--app-linea);
+  --app-shadow: none;
+
+  --mat-sys-primary: var(--app-verde);
+  --mat-sys-surface: #ffffff;
+  --mat-sys-surface-container-lowest: #ffffff;
+  --mat-sys-surface-container-low: #fafbf9;
+
+  /* Tokens de componentes Material ajustados a la paleta. */
+  --mat-table-background-color: #ffffff;
+  --mat-table-row-item-outline-color: var(--app-linea);
+  --mat-table-header-headline-color: var(--app-piedra);
+  --mat-sidenav-container-shape: 0;
+  --mat-sidenav-content-background-color: var(--app-papel);
+  --mat-dialog-container-shape: 12px;
+  --mat-card-elevated-container-color: #ffffff;
+  --mat-card-outlined-container-color: #ffffff;
 }
 
 html,
 body {
   height: 100%;
   margin: 0;
-  font-family: Roboto, "Helvetica Neue", sans-serif;
-  background: var(--app-bg);
-  color: var(--app-text);
+  font-family: 'Public Sans', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  background: var(--app-papel);
+  color: var(--app-tinta);
+  -webkit-font-smoothing: antialiased;
 }
 
 h1,
 h2,
 h3 {
-  color: var(--app-primary);
+  font-family: 'Literata', Georgia, serif;
+  color: var(--app-tinta);
   font-weight: 600;
   letter-spacing: -0.01em;
+  line-height: 1.2;
 }
 
 h1 {
-  margin: 0 0 0.5rem;
-  font-size: clamp(1.6rem, 2.4vw, 2.1rem);
+  margin: 0 0 0.75rem;
+  font-size: clamp(1.75rem, 2.6vw, 2.25rem);
+}
+
+h2 {
+  font-size: 1.35rem;
+}
+
+h3 {
+  font-size: 1.1rem;
 }
 
 a {
-  color: var(--app-accent);
+  color: var(--app-verde);
 }
 
+/* Tarjetas: plano, borde fino, sin sombra. */
 .mat-mdc-card {
   border-radius: var(--app-radius) !important;
-  border: 1px solid var(--app-border);
-  box-shadow: var(--app-shadow) !important;
+  border: 1px solid var(--app-linea);
+  box-shadow: none !important;
+  background: #fff;
+}
+
+/* Tablas: cabecera sobria, filas con filete y números alineados. */
+table.mat-mdc-table {
+  border: 1px solid var(--app-linea);
+  border-radius: var(--app-radius);
+  overflow: hidden;
+  box-shadow: none !important;
+  font-variant-numeric: tabular-nums;
 }
 
 .mat-mdc-header-cell {
-  background: var(--app-primary-soft);
-  color: var(--app-primary);
+  background: #fafbf9;
+  color: var(--app-piedra);
   font-weight: 600;
+  font-size: 0.85rem;
+  border-bottom-color: var(--app-linea) !important;
+}
+
+.mat-mdc-cell {
+  border-bottom-color: var(--app-linea) !important;
 }
 
 .mat-mdc-row:hover .mat-mdc-cell {
-  background: #f8fbfe;
-}
-
-.mat-mdc-unelevated-button,
-.mat-mdc-raised-button {
-  letter-spacing: 0.01em;
+  background: #f7faf8;
 }
 
 .mat-mdc-form-field {
   width: 100%;
 }
 
+/* Foco visible con teclado en cualquier control. */
+:focus-visible {
+  outline: 2px solid var(--app-laton);
+  outline-offset: 2px;
+}
+
 .mat-mdc-snack-bar-container {
-  --mdc-snackbar-container-color: var(--app-primary-dark);
-  --mdc-snackbar-supporting-text-color: #fff;
+  --mat-snack-bar-container-color: var(--app-verde-hondo);
+  --mat-snack-bar-supporting-text-color: #fff;
 }
 
 ::selection {
-  background: rgba(31, 78, 121, 0.18);
+  background: rgba(31, 77, 58, 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

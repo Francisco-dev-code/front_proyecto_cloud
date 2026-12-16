@@ -26,7 +26,13 @@
               }
             ],
             "styles": [
-              "@angular/material/prebuilt-themes/indigo-pink.css",
+              "@fontsource/public-sans/400.css",
+              "@fontsource/public-sans/500.css",
+              "@fontsource/public-sans/600.css",
+              "@fontsource/literata/500.css",
+              "@fontsource/literata/600.css",
+              "material-icons/iconfont/filled.css",
+              "src/theme.scss",
               "src/styles.css"
             ]
           },
@@ -78,7 +84,10 @@
               "buildTarget": "biblioteca:build:local"
             }
           },
-          "defaultConfiguration": "development"
+          "defaultConfiguration": "development",
+          "options": {
+            "proxyConfig": "proxy.conf.json"
+          }
         },
         "test": {
           "builder": "@angular/build:unit-test"

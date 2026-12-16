@@ -1,68 +1,26 @@
-import {
-  BrowserCacheLocation,
-  InteractionType,
-  IPublicClientApplication,
-  PublicClientApplication
-} from '@azure/msal-browser';
-
-import {
-  MsalGuardConfiguration,
-  MsalInterceptorConfiguration
-} from '@azure/msal-angular';
-
 import { environment } from '../../../environments/environment';
 
-export function msalInstanceFactory(): IPublicClientApplication {
-  return new PublicClientApplication({
-    auth: {
-      clientId: environment.entra.clientId,
-      authority: `https://login.microsoftonline.com/${environment.entra.tenantId}/v2.0`,
-      redirectUri: environment.entra.redirectUri,
-      postLogoutRedirectUri: environment.entra.redirectUri
-    },
-    cache: {
-      cacheLocation: BrowserCacheLocation.SessionStorage
-    }
-  });
+/** true si environment.firebase tiene valores reales (no las plantillas TU_...). */
+export function firebaseConfigurado(): boolean {
+  const f = environment.firebase;
+  return f.enabled && !!f.apiKey && !f.apiKey.startsWith('TU_') && !f.projectId.startsWith('TU_');
 }
 
-export function msalGuardConfigFactory(): MsalGuardConfiguration {
-  return {
-    interactionType: InteractionType.Redirect,
-    authRequest: {
-      scopes: [
-        'openid',
-        'profile',
-        environment.entra.apiScope
-      ]
-    }
-  };
+/**
+ * Bases a las que el interceptor adjunta el JWT. Todas pasan por el API Manager
+ * (biblioteca-gateway); una base vacía significa "mismo origen" (nginx o proxy de ng serve).
+ */
+export function basesApiProtegidas(): string[] {
+  return [
+    ...new Set(
+      [environment.apiUrl, environment.kafkaAdminUrl, environment.rabbitAdminUrl].map((base) =>
+        base.replace(/\/+$/, '')
+      )
+    )
+  ];
 }
 
-export function msalInterceptorConfigFactory(): MsalInterceptorConfiguration {
-  // Modo demo (entra.enabled = false): MSAL no debe pedir token ni redirigir al login.
-  if (!environment.entra.enabled) {
-    return {
-      interactionType: InteractionType.Redirect,
-      protectedResourceMap: new Map<string, string[]>()
-    };
-  }
-
-  const protectedResourceMap = new Map<string, string[]>();
-
-  // Los tres microservicios (API, admin Kafka y admin Rabbit) validan el mismo JWT.
-  const bases = [
-    environment.apiUrl,
-    environment.kafkaAdminUrl,
-    environment.rabbitAdminUrl
-  ].map((base) => base.replace(/\/+$/, ''));
-
-  for (const base of new Set(bases)) {
-    protectedResourceMap.set(`${base}/api/*`, [environment.entra.apiScope]);
-  }
-
-  return {
-    interactionType: InteractionType.Redirect,
-    protectedResourceMap
-  };
+/** ¿La URL es una llamada a /api/* de alguna de las bases protegidas? */
+export function esUrlApi(url: string): boolean {
+  return basesApiProtegidas().some((base) => url.startsWith(`${base}/api/`));
 }

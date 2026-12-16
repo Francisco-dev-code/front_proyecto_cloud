@@ -1,8 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatSidenavModule } from '@angular/material/sidenav';
-import { MatListModule } from '@angular/material/list';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
@@ -16,6 +14,11 @@ interface ItemMenu {
   icono: string;
 }
 
+interface GrupoMenu {
+  titulo: string | null;
+  items: ItemMenu[];
+}
+
 @Component({
   selector: 'app-layout',
   standalone: true,
@@ -23,9 +26,7 @@ interface ItemMenu {
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
-    MatToolbarModule,
     MatSidenavModule,
-    MatListModule,
     MatIconModule,
     MatButtonModule
   ],
@@ -37,24 +38,47 @@ export class LayoutComponent {
   protected readonly auth = inject(AuthService);
   protected readonly router = inject(Router);
 
-  protected readonly menu: ItemMenu[] = [
-    { ruta: '/inicio', etiqueta: 'Inicio', icono: 'dashboard' },
-    { ruta: '/libros', etiqueta: 'Libros', icono: 'menu_book' },
-    { ruta: '/autores', etiqueta: 'Autores', icono: 'person' },
-    { ruta: '/categorias', etiqueta: 'Categorías', icono: 'category' },
-    { ruta: '/usuarios', etiqueta: 'Usuarios', icono: 'group' },
-    { ruta: '/prestamos', etiqueta: 'Préstamos', icono: 'assignment_return' },
-    { ruta: '/notificaciones', etiqueta: 'Notificaciones', icono: 'notifications' },
-    { ruta: '/mensajeria', etiqueta: 'Mensajería (Rabbit)', icono: 'hub' },
-    { ruta: '/kafka', etiqueta: 'Streaming (Kafka)', icono: 'bolt' }
+  /** Menú agrupado por área: catálogo, circulación e infraestructura de mensajería. */
+  protected readonly grupos: GrupoMenu[] = [
+    {
+      titulo: null,
+      items: [{ ruta: '/inicio', etiqueta: 'Inicio', icono: 'space_dashboard' }]
+    },
+    {
+      titulo: 'Catálogo',
+      items: [
+        { ruta: '/libros', etiqueta: 'Libros', icono: 'menu_book' },
+        { ruta: '/autores', etiqueta: 'Autores', icono: 'history_edu' },
+        { ruta: '/categorias', etiqueta: 'Categorías', icono: 'category' }
+      ]
+    },
+    {
+      titulo: 'Circulación',
+      items: [
+        { ruta: '/prestamos', etiqueta: 'Préstamos', icono: 'swap_horiz' },
+        { ruta: '/usuarios', etiqueta: 'Lectores', icono: 'badge' },
+        { ruta: '/notificaciones', etiqueta: 'Notificaciones', icono: 'notifications' }
+      ]
+    },
+    {
+      titulo: 'Mensajería',
+      items: [
+        { ruta: '/mensajeria', etiqueta: 'RabbitMQ', icono: 'hub' },
+        { ruta: '/kafka', etiqueta: 'Kafka', icono: 'stream' }
+      ]
+    }
   ];
 
-  private readonly esMovil = toSignal(
+  protected readonly esMovil = toSignal(
     inject(BreakpointObserver)
       .observe(Breakpoints.Handset)
       .pipe(map((resultado) => resultado.matches)),
     { initialValue: false }
   );
+
+  protected etiquetaRol(rol: string): string {
+    return { ADMIN: 'Administrador', TRABAJADOR: 'Trabajador', INVITADO: 'Invitado' }[rol] ?? rol;
+  }
 
   protected readonly modoSidenav = () =>
     this.esMovil() ? 'over' : 'side';
