@@ -6,7 +6,7 @@
     </a>
 
     <nav class="navegacion" aria-label="Secciones">
-      @for (grupo of grupos; track grupo.titulo) {
+      @for (grupo of gruposVisibles(); track grupo.titulo) {
         <div class="grupo">
           @if (grupo.titulo) {
             <p class="grupo-titulo">{{ grupo.titulo }}</p>

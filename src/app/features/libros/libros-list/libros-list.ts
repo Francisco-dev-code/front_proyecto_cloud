@@ -1,9 +1,7 @@
-import { Component, OnInit, inject, signal, ChangeDetectionStrategy, DestroyRef } from '@angular/core';
+import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MatTableModule } from '@angular/material/table';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
@@ -14,20 +12,22 @@ import { LibroService } from '../../../core/services/libro.service';
 import { Libro } from '../../../core/models/libro.model';
 import { LibroFormDialogComponent } from '../libro-form-dialog/libro-form-dialog';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog';
+import { PortadaComponent } from '../../../shared/portada/portada';
+import { AuthService } from '../../../core/auth/auth.service';
+import { mensajeError } from '../../../core/utils/http-error';
 
 @Component({
   selector: 'app-libros-list',
   standalone: true,
   imports: [
-    MatTableModule,
     MatButtonModule,
     MatIconModule,
-    MatChipsModule,
     MatFormFieldModule,
     MatInputModule,
     MatDialogModule,
     MatProgressSpinnerModule,
-    FormsModule
+    FormsModule,
+    PortadaComponent
   ],
   templateUrl: './libros-list.html',
   styleUrl: './libros-list.css',
@@ -39,8 +39,26 @@ export class LibrosListComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
 
-  protected readonly columnas = ['id', 'titulo', 'autor', 'categoria', 'disponibilidad', 'acciones'];
+  protected readonly auth = inject(AuthService);
+
   protected readonly datos = signal<Libro[]>([]);
+  /** Categoría elegida en los filtros; null = todas. */
+  protected readonly categoria = signal<string | null>(null);
+
+  protected readonly categorias = computed(() =>
+    [...new Set(this.datos().map((l) => l.categoriaNombre).filter((c): c is string => !!c))].sort()
+  );
+
+  protected readonly visibles = computed(() => {
+    const c = this.categoria();
+    return c ? this.datos().filter((l) => l.categoriaNombre === c) : this.datos();
+  });
+
+  protected readonly disponibles = computed(() => this.visibles().filter((l) => l.cantidadDisponible > 0).length);
+
+  protected nombreAutor(libro: Libro): string {
+    return libro.autorNombre ?? (libro.autor ? `${libro.autor.nombre} ${libro.autor.apellido}` : '');
+  }
   protected readonly cargando = signal(false);
   protected filtro = '';
 
@@ -90,7 +108,7 @@ export class LibrosListComponent implements OnInit {
           this.snackBar.open('Libro creado', 'Cerrar', { duration: 2500 });
           this.cargar();
         },
-        error: () => this.snackBar.open('Error al crear el libro', 'Cerrar', { duration: 3000 })
+        error: (e) => this.snackBar.open(mensajeError(e, 'Error al crear el libro'), 'Cerrar', { duration: 3500 })
       });
     });
   }
@@ -104,7 +122,7 @@ export class LibrosListComponent implements OnInit {
           this.snackBar.open('Libro actualizado', 'Cerrar', { duration: 2500 });
           this.cargar();
         },
-        error: () => this.snackBar.open('Error al actualizar el libro', 'Cerrar', { duration: 3000 })
+        error: (e) => this.snackBar.open(mensajeError(e, 'Error al actualizar el libro'), 'Cerrar', { duration: 3500 })
       });
     });
   }
@@ -121,7 +139,7 @@ export class LibrosListComponent implements OnInit {
           this.snackBar.open('Libro eliminado', 'Cerrar', { duration: 2500 });
           this.cargar();
         },
-        error: () => this.snackBar.open('Error al eliminar el libro', 'Cerrar', { duration: 3000 })
+        error: (e) => this.snackBar.open(mensajeError(e, 'Error al eliminar el libro'), 'Cerrar', { duration: 3500 })
       });
     });
   }

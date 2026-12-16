@@ -1,60 +1,83 @@
 <section class="portada">
-  <h1 class="portada-titulo">
-    @if (autenticado()) {
-      Hola{{ nombre() ? ', ' + nombre() : '' }}
-    } @else {
-      Catálogo abierto de la biblioteca
-    }
-  </h1>
-  <p class="portada-texto">
-    @if (autenticado()) {
-      Este es el estado de la colección y de los préstamos en este momento.
-    } @else {
-      Explora libros, autores y categorías sin cuenta. Para pedir préstamos o gestionar la colección, inicia sesión.
-    }
-  </p>
-  @if (!autenticado()) {
-    <div class="portada-acciones">
-      <a mat-flat-button routerLink="/libros"><mat-icon>menu_book</mat-icon> Ver libros</a>
-      <a mat-button routerLink="/registro" [queryParams]="{ modo: 'login' }">Iniciar sesión</a>
+  <div class="portada-texto">
+    <h1>
+      @if (autenticado()) {
+        Hola{{ nombre() ? ', ' + nombre() : '' }}
+      } @else {
+        Catálogo abierto de la biblioteca
+      }
+    </h1>
+    <p class="bajada">
+      @if (autenticado()) {
+        Este es el estado de la colección en este momento.
+      } @else {
+        Explora libros, autores y categorías sin cuenta. Para ver tus préstamos o gestionar la colección, inicia sesión.
+      }
+    </p>
+    <div class="acciones">
+      <a mat-flat-button routerLink="/libros"><mat-icon>menu_book</mat-icon> Ver el catálogo</a>
+      @if (!autenticado()) {
+        <a mat-button routerLink="/registro" [queryParams]="{ modo: 'login' }">Iniciar sesión</a>
+      }
     </div>
+  </div>
+
+  @if (destacado(); as libro) {
+    <aside class="destacado" aria-label="Libro destacado">
+      <app-portada class="destacado-portada" [isbn]="libro.isbn" [titulo]="libro.titulo" [autor]="nombreAutor(libro)" />
+      <div class="destacado-ficha">
+        <p class="destacado-etiqueta">Para leer hoy</p>
+        <h2>{{ libro.titulo }}</h2>
+        <p class="destacado-autor">{{ nombreAutor(libro) }}{{ libro.anioPublicacion ? ', ' + libro.anioPublicacion : '' }}</p>
+        <p class="destacado-estado">
+          {{ libro.cantidadDisponible > 0 ? libro.cantidadDisponible + ' ejemplares disponibles' : 'Sin ejemplares por ahora' }}
+        </p>
+        <button mat-button type="button" (click)="otroDestacado()">
+          <mat-icon>shuffle</mat-icon> Otro libro
+        </button>
+      </div>
+    </aside>
   }
 </section>
 
 <section class="indice" aria-label="Resumen de la colección">
-  @for (tarjeta of tarjetas(); track tarjeta.etiqueta) {
-    @if (autenticado() || tarjeta.publica) {
-      <a [routerLink]="tarjeta.ruta" class="indice-item">
-        <span class="indice-valor">{{ tarjeta.valor }}</span>
-        <span class="indice-etiqueta">
-          <mat-icon>{{ tarjeta.icono }}</mat-icon>
-          {{ tarjeta.etiqueta }}
-        </span>
-      </a>
-    }
+  @for (c of contadores(); track c.etiqueta) {
+    <a [routerLink]="c.ruta" class="indice-item">
+      <span class="indice-valor">{{ c.valor ?? '–' }}</span>
+      <span class="indice-etiqueta"><mat-icon>{{ c.icono }}</mat-icon>{{ c.etiqueta }}</span>
+    </a>
   }
 </section>
 
-@if (autenticado()) {
+@if (recientes().length > 0) {
+  <section class="recientes">
+    <div class="seccion-cabecera">
+      <h2>Recién llegados</h2>
+      <a routerLink="/libros">Ver todos</a>
+    </div>
+    <ul class="repisa">
+      @for (libro of recientes(); track libro.id; let i = $index) {
+        <li class="repisa-libro" [style.--i]="i">
+          <a routerLink="/libros" class="repisa-enlace" [attr.aria-label]="libro.titulo + ', de ' + nombreAutor(libro)">
+            <app-portada [isbn]="libro.isbn" [titulo]="libro.titulo" [autor]="nombreAutor(libro)" />
+            <span class="repisa-titulo">{{ libro.titulo }}</span>
+          </a>
+        </li>
+      }
+    </ul>
+  </section>
+}
+
+@if (atajos().length > 0) {
   <section class="atajos">
     <h2>Atajos</h2>
     <div class="atajos-lista">
-      <a routerLink="/prestamos" class="atajo">
-        <mat-icon>swap_horiz</mat-icon>
-        <span><strong>Registrar un préstamo</strong> o marcar una devolución</span>
-      </a>
-      <a routerLink="/libros" class="atajo">
-        <mat-icon>library_add</mat-icon>
-        <span><strong>Agregar un libro</strong> al catálogo</span>
-      </a>
-      <a routerLink="/mensajeria" class="atajo">
-        <mat-icon>hub</mat-icon>
-        <span><strong>Revisar colas y DLQ</strong> de RabbitMQ</span>
-      </a>
-      <a routerLink="/kafka" class="atajo">
-        <mat-icon>stream</mat-icon>
-        <span><strong>Ver tópicos y eventos</strong> de Kafka</span>
-      </a>
+      @for (a of atajos(); track a.ruta) {
+        <a [routerLink]="a.ruta" class="atajo">
+          <mat-icon>{{ a.icono }}</mat-icon>
+          <span><strong>{{ a.accion }}</strong> {{ a.detalle }}</span>
+        </a>
+      }
     </div>
   </section>
 }

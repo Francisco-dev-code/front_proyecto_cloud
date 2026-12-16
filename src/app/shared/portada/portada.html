@@ -1,0 +1,19 @@
+@if (urlImagen() && !sinImagen()) {
+  <img
+    class="imagen"
+    [src]="urlImagen()"
+    [alt]="'Portada de ' + titulo()"
+    loading="lazy"
+    referrerpolicy="no-referrer"
+    (load)="alCargar($event)"
+    (error)="sinImagen.set(true)"
+  />
+} @else {
+  <div class="dibujada" [style.background-color]="tela()" role="img" [attr.aria-label]="'Portada de ' + titulo()">
+    <span class="titulo">{{ titulo() }}</span>
+    <span class="filete"></span>
+    @if (autor()) {
+      <span class="autor">{{ autor() }}</span>
+    }
+  </div>
+}

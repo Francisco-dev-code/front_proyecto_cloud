@@ -1,31 +1,76 @@
+/* ---- Portada: saludo + libro destacado ---- */
 .portada {
-  padding: 1rem 0 2rem;
-  max-width: 62ch;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+  gap: 2.5rem;
+  align-items: center;
+  padding: 0.5rem 0 2.25rem;
 }
 
-.portada-titulo {
+.portada h1 {
   margin: 0 0 0.75rem;
   font-size: clamp(2rem, 3.6vw, 2.9rem);
   line-height: 1.1;
 }
 
-.portada-texto {
+.bajada {
   margin: 0;
+  max-width: 52ch;
   font-size: 1.05rem;
   color: var(--app-piedra);
 }
 
-.portada-acciones {
+.acciones {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 1.5rem;
 }
 
-/* Franja de contadores separada por filetes, como el lomo de un fichero. */
+.destacado {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 1.1rem;
+  align-items: end;
+  padding: 1.1rem;
+  background: #fff;
+  border: 1px solid var(--app-linea);
+  border-radius: 12px;
+}
+
+.destacado-etiqueta {
+  margin: 0 0 0.3rem;
+  font-size: 0.82rem;
+  color: var(--app-laton);
+  font-weight: 600;
+}
+
+.destacado h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.destacado-autor {
+  margin: 0.25rem 0 0;
+  font-size: 0.88rem;
+  color: var(--app-piedra);
+}
+
+.destacado-estado {
+  margin: 0.5rem 0 0.25rem;
+  font-size: 0.85rem;
+  color: var(--app-verde);
+  font-weight: 500;
+}
+
+.destacado-ficha button {
+  margin-left: -0.75rem;
+}
+
+/* ---- Contadores ---- */
 .indice {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   border-top: 1px solid var(--app-linea);
   border-bottom: 1px solid var(--app-linea);
 }
@@ -34,7 +79,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  padding: 1.25rem 1.25rem 1.1rem;
+  padding: 1.1rem 1.25rem 1rem;
   color: inherit;
   text-decoration: none;
   border-left: 1px solid var(--app-linea);
@@ -51,7 +96,7 @@
 
 .indice-valor {
   font-family: 'Literata', Georgia, serif;
-  font-size: 2.6rem;
+  font-size: 2.4rem;
   font-weight: 500;
   line-height: 1;
   font-variant-numeric: lining-nums tabular-nums;
@@ -71,18 +116,98 @@
   height: 1.05rem;
 }
 
-.atajos {
+/* ---- Recién llegados: una repisa que se desliza ---- */
+.recientes {
   margin-top: 2.5rem;
 }
 
+.seccion-cabecera {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.seccion-cabecera h2,
 .atajos h2 {
-  margin: 0 0 0.75rem;
+  margin: 0;
+}
+
+.seccion-cabecera a {
+  font-size: 0.9rem;
+}
+
+.repisa {
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem 0.25rem 1.25rem;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 128px;
+  gap: 1.25rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  /* La "tabla" de la repisa bajo los libros. */
+  background: linear-gradient(to top, var(--app-linea) 0 3px, transparent 3px) bottom / 100% 100% no-repeat;
+}
+
+.repisa-libro {
+  scroll-snap-align: start;
+  /* Único momento animado: los libros se acomodan en la repisa al cargar. */
+  animation: acomodar 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  animation-delay: calc(var(--i) * 55ms);
+}
+
+.repisa-enlace {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  color: var(--app-tinta);
+  text-decoration: none;
+}
+
+.repisa-enlace app-portada {
+  transition: transform 0.2s ease;
+}
+
+.repisa-enlace:hover app-portada,
+.repisa-enlace:focus-visible app-portada {
+  transform: translateY(-4px);
+}
+
+.repisa-titulo {
+  font-size: 0.85rem;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@keyframes acomodar {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---- Atajos ---- */
+.atajos {
+  margin-top: 2.25rem;
+}
+
+.atajos h2 {
+  margin-bottom: 0.75rem;
 }
 
 .atajos-lista {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 0.5rem 1.5rem;
+  gap: 0.25rem 1.5rem;
 }
 
 .atajo {
@@ -104,14 +229,27 @@
   text-underline-offset: 3px;
 }
 
+@media (max-width: 860px) {
+  .portada {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 600px) {
-  .indice-item {
-    border-left: none;
-    border-top: 1px solid var(--app-linea);
-    padding-left: 0;
+  .indice {
+    grid-template-columns: repeat(3, 1fr);
   }
 
-  .indice-item:first-child {
-    border-top: none;
+  .indice-item {
+    border-left: none;
+    padding: 0.9rem 0.5rem 0.8rem 0;
+  }
+
+  .indice-valor {
+    font-size: 1.9rem;
+  }
+
+  .destacado {
+    grid-template-columns: 96px 1fr;
   }
 }

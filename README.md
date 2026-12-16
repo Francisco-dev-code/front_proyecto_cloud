@@ -1,9 +1,30 @@
 # Pedidos360 / Biblioteca — Frontend (Angular 21 + Angular Material)
 
-> **Actualización EFT (15-12-2026):** el login ahora usa **Firebase Authentication** (Google con OAuth 2.0/OIDC, o email y contraseña) en vez de Microsoft Entra ID. Todas las llamadas pasan por el API Manager `biblioteca-gateway`. Configura el bloque `firebase` en `src/environments/environment.ts`. `npm start` usa `proxy.conf.json` hacia el gateway (`localhost:8090`), y en Docker nginx hace lo mismo (`Dockerfile`, `nginx.conf`). Detalle y justificación: `FIREBASE-Y-GATEWAY.md` en el repo del backend. `CONFIGURACION-ENTRA-FRONTEND.md` queda solo como referencia histórica.
+## Inicio rápido
 
+Este front se levanta **junto con el backend**, con un solo script que está en el otro repo:
 
-Frontend standalone de Angular con login mediante **Microsoft Entra ID (MSAL)**. Consume el backend Spring Boot a través de **AWS API Gateway** enviando el JWT en cada llamada.
+```powershell
+# Clonar los dos repos en la MISMA carpeta
+git clone https://github.com/maxiromeroV05/backend-biblioteca
+git clone https://github.com/Francisco-dev-code/front_proyecto_cloud
+
+cd backend-biblioteca
+.\levantar-todo.ps1        # Linux/macOS: ./levantar-todo.sh
+```
+
+Abre http://localhost:8088. Requisitos, inicio de sesión (Firebase) y roles: ver el README del backend.
+
+**Qué cambió en la EFT:**
+- El login usa **Firebase Authentication**: Google (OAuth 2.0 / OpenID Connect) o correo y contraseña.
+- Todas las llamadas pasan por el API Manager `biblioteca-gateway`; en Docker, nginx reenvía `/api` al gateway.
+- El menú, las rutas y los botones dependen del rol (Invitado, Trabajador o Administrador), que entrega `GET /api/me`.
+- Las portadas se toman de Open Library por ISBN; si un libro no tiene portada, se dibuja una propia.
+- `CONFIGURACION-ENTRA-FRONTEND.md` queda solo como referencia histórica.
+
+**Desarrollo con recarga en vivo:** con el backend levantado, ejecuta `npm install` y `npm start`, y abre http://localhost:4200. `proxy.conf.json` reenvía `/api` al gateway en `localhost:8090`.
+
+Frontend standalone de Angular con login mediante **Firebase Authentication**. Consume el backend Spring Boot a través del API Manager **biblioteca-gateway**, enviando el JWT (ID token de Firebase) en cada llamada.
 
 ## Módulos
 Inicio · Libros (CRUD + búsqueda) · Autores · Categorías · Usuarios · Préstamos (CRUD + devolución) · **Notificaciones** · **Mensajería (RabbitMQ)** · **Streaming (Kafka)**. Todas las vistas requieren sesión iniciada.
@@ -27,34 +48,35 @@ Inicio · Libros (CRUD + búsqueda) · Autores · Categorías · Usuarios · Pr�
 ## Ejecutar
 ```bash
 npm ci
-npm start              # usa el API Gateway (environment.ts)
-npm run start:local    # usa el backend local http://localhost:8080
+npm start              # http://localhost:4200, /api -> gateway en localhost:8090 (proxy.conf.json)
+npm run start:local    # sin gateway: llama directo a 8080/8081/8082 (solo para depurar)
 npm test               # pruebas unitarias (Vitest)
 npm run build:prod     # build de producción en dist/
 ```
-App en `http://localhost:4200` (esta URL debe estar registrada como *Redirect URI* de tipo SPA en Entra ID).
+En Docker (lo normal), el front lo compila y sirve `docker-compose.edge.yml` del backend en http://localhost:8088.
 
 ## Arquitectura de autenticación
 ```
-Angular (MSAL, Authorization Code + PKCE)
-   │  login redirect ─────────► Microsoft Entra ID
-   │◄──────── Access Token JWT ─┘
-   │  Authorization: Bearer <JWT>   (MsalInterceptor)
+Angular ── Google (OAuth 2.0 / OIDC) o email+clave ──► Firebase Authentication
+   │◄──────────────── ID token (JWT RS256) ─────────────┘
+   │  Authorization: Bearer <JWT>   (jwt.interceptor)
    ▼
-AWS API Gateway ──► Backend Spring Boot (EC2) ── valida firma, issuer y audience
+nginx (/api) ──► biblioteca-gateway (valida JWT y rol; 401/403) ──► microservicios (vuelven a validar)
 ```
-- `core/auth/auth.config.ts`: instancia MSAL, guard e interceptor. El interceptor adjunta el token a **toda** URL `{apiUrl}/api/*`.
-- `core/auth/auth.guard.ts`: protege todas las rutas (login automático por redirect).
+- `core/auth/auth.service.ts`: sesión de Firebase, token y rol (`GET /api/me`).
+- `core/auth/rol.guard.ts`: rutas por rol mínimo (Préstamos: Invitado; Lectores, RabbitMQ y Kafka: Trabajador).
+- `core/interceptors/jwt.interceptor.ts`: adjunta el token a toda URL `{base}/api/*`.
 - `core/interceptors/api-error.interceptor.ts`: manejo de 401/403/404/500.
+- `shared/portada/`: portada del libro (Open Library por ISBN o dibujada).
 
 ## Configuración (`src/environments/`)
 | Archivo | Uso |
 |---|---|
-| `environment.ts` | Por defecto (dev y prod): API Gateway |
-| `environment.localhost.ts` | `npm run start:local`: backend real en 8080/8081/8082 con login |
+| `environment.ts` | Por defecto (dev y Docker): API en el mismo origen, vía gateway |
+| `environment.localhost.ts` | `npm run start:local`: microservicios directos en 8080/8081/8082 |
 | `environment.example.ts` | Plantilla |
 
-Las URLs son **bases sin `/api`**; los servicios construyen `{base}/api/{recurso}`. `apiUrl` apunta a la API principal, `kafkaAdminUrl` al administrador de Kafka y `rabbitAdminUrl` al de RabbitMQ. En local usan los puertos 8080/8081/8082; si en la nube los tres están tras el mismo API Manager, déjalas iguales. `kafkaUiUrl` es solo un enlace visual a la consola local (`http://localhost:8085`); Angular no llama a su API ni envía el JWT. Los IDs de tenant/cliente no son secretos; nunca agregues client secrets al repositorio.
+`apiUrl` vacío significa "mismo origen" (nginx o el proxy de `ng serve` reenvían `/api` al gateway). La configuración web de Firebase (`firebase.apiKey`, `projectId`…) es pública por diseño; la seguridad la dan la validación del JWT y los roles en el gateway y el backend. Nunca agregues claves de servicio (service accounts) al repositorio.
 
 ## Endpoints consumidos
 | Recurso | Endpoints |
@@ -69,9 +91,9 @@ Las URLs son **bases sin `/api`**; los servicios construyen `{base}/api/{recurso
 | Kafka (admin) | `GET/POST /api/kafka/topics`, `GET/PUT/DELETE /api/kafka/topics/{name}`, `GET /api/kafka/consumer-groups[/{id}]`, `POST /api/kafka/publish-evento\|publish\|publish-invalid`, `GET /api/kafka/metrics` |
 | Auditoría | `GET /api/auditoria?desde=&hasta=&tipo=&usuario=&correlationId=` |
 
-## Requisitos del backend / Gateway
-- CORS permitiendo el origen del frontend (`http://localhost:4200` y el dominio desplegado) y el header `Authorization`.
-- El token debe coincidir con la validación del backend (issuer y audience; revisar `requestedAccessTokenVersion` en el manifiesto de la API en Entra ID).
+## Requisitos del backend / gateway
+- Con nginx/proxy el front y la API comparten origen, así que no hace falta CORS. Si se sirven por separado, el gateway debe permitir el origen del front (`CORS_ALLOWED_ORIGINS`).
+- El backend y el gateway validan el ID token de Firebase: issuer `https://securetoken.google.com/<projectId>` y audience `<projectId>`.
 
 ## Estructura
 ```

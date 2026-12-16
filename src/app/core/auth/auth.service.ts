@@ -27,6 +27,9 @@ export interface CuentaUsuario {
 
 export type RolUsuario = 'ADMIN' | 'TRABAJADOR' | 'INVITADO';
 
+/** Jerarquía acumulativa, igual que en el backend: ADMIN > TRABAJADOR > INVITADO. */
+const NIVEL: Record<RolUsuario, number> = { INVITADO: 1, TRABAJADOR: 2, ADMIN: 3 };
+
 /**
  * Autenticación con Firebase Authentication (IDaaS).
  * - Google: flujo OAuth 2.0 / OpenID Connect en ventana emergente.
@@ -41,6 +44,7 @@ export class AuthService {
   private readonly router = inject(Router);
   private readonly http = inject(HttpClient);
   private readonly rolActual = signal<RolUsuario | null>(null);
+  private rolListo: Promise<RolUsuario | null> = Promise.resolve(null);
   private readonly auth: Auth | null;
   private readonly usuario = signal<User | null>(null);
   private readonly sesionLista: Promise<void>;
@@ -55,6 +59,7 @@ export class AuthService {
 
     const { apiKey, authDomain, projectId, appId } = environment.firebase;
     this.auth = getAuth(initializeApp({ apiKey, authDomain, projectId, appId }));
+    // El rol se pide apenas Firebase resuelve la sesión (también al recargar la página).
     onAuthStateChanged(this.auth, (user) => {
       this.usuario.set(user);
       this.cargarRol(user);
@@ -87,6 +92,21 @@ export class AuthService {
   /** Rol que asigna el API Manager (GET /api/me); null mientras carga o sin sesión. */
   get rol(): RolUsuario | null {
     return this.rolActual();
+  }
+
+  /**
+   * ¿El usuario tiene al menos ese rol? Solo decide qué se MUESTRA; quien autoriza
+   * de verdad es el gateway/backend (403 si no corresponde).
+   */
+  tieneRol(minimo: RolUsuario): boolean {
+    const rol = this.rolActual();
+    return rol !== null && NIVEL[rol] >= NIVEL[minimo];
+  }
+
+  /** Espera la sesión y el rol (para guards de rutas). */
+  async esperarRol(): Promise<RolUsuario | null> {
+    await this.sesionLista;
+    return this.rolListo;
   }
 
   /** Espera a que Firebase restaure (o descarte) la sesión guardada. */
@@ -163,12 +183,18 @@ export class AuthService {
   private cargarRol(user: User | null): void {
     this.rolActual.set(null);
     if (!user) {
+      this.rolListo = Promise.resolve(null);
       return;
     }
     const base = environment.apiUrl.replace(/\/+$/, '');
-    this.http.get<{ rol: RolUsuario }>(`${base}/api/me`).subscribe({
-      next: (respuesta) => this.rolActual.set(respuesta.rol),
-      error: () => this.rolActual.set(null)
+    this.rolListo = new Promise((resolve) => {
+      this.http.get<{ rol: RolUsuario }>(`${base}/api/me`).subscribe({
+        next: (respuesta) => {
+          this.rolActual.set(respuesta.rol);
+          resolve(respuesta.rol);
+        },
+        error: () => resolve(null)
+      });
     });
   }
 

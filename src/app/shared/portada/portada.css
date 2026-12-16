@@ -1,0 +1,55 @@
+:host {
+  display: block;
+  aspect-ratio: 2 / 3;
+  border-radius: 3px 6px 6px 3px;
+  overflow: hidden;
+  background: #e4e9e5;
+  /* Lomo: sombra interna a la izquierda, como un libro real. */
+  box-shadow:
+    inset 4px 0 6px -3px rgba(0, 0, 0, 0.35),
+    0 1px 2px rgba(26, 36, 33, 0.18),
+    0 6px 14px -6px rgba(26, 36, 33, 0.35);
+}
+
+.imagen {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dibujada {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.6rem;
+  height: 100%;
+  padding: 12% 12% 12% 16%;
+  box-sizing: border-box;
+  color: #f4efe2;
+  background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.22) 0 7%, transparent 7%);
+}
+
+.titulo {
+  font-family: 'Literata', Georgia, serif;
+  font-size: clamp(0.8rem, 1.1vw, 1.05rem);
+  font-weight: 600;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.filete {
+  width: 2.2rem;
+  height: 2px;
+  background: var(--app-laton, #b7862b);
+}
+
+.autor {
+  font-size: 0.72rem;
+  opacity: 0.85;
+}

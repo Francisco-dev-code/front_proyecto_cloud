@@ -1,8 +1,16 @@
 <div class="cabecera">
-  <h1>Libros</h1>
-  <button mat-flat-button color="primary" (click)="nuevo()">
-    <mat-icon>add</mat-icon> Nuevo libro
-  </button>
+  <div>
+    <h1>Libros</h1>
+    <p class="resumen">
+      {{ visibles().length }} {{ visibles().length === 1 ? 'título' : 'títulos' }}
+      · {{ disponibles() }} con ejemplares disponibles
+    </p>
+  </div>
+  @if (auth.tieneRol('TRABAJADOR')) {
+    <button mat-flat-button (click)="nuevo()">
+      <mat-icon>add</mat-icon> Nuevo libro
+    </button>
+  }
 </div>
 
 <mat-form-field appearance="outline" class="buscador">
@@ -13,54 +21,52 @@
   </button>
 </mat-form-field>
 
+@if (categorias().length > 1) {
+  <div class="categorias" role="group" aria-label="Filtrar por categoría">
+    <button type="button" class="categoria" [class.activa]="!categoria()" (click)="categoria.set(null)">
+      Todas
+    </button>
+    @for (c of categorias(); track c) {
+      <button type="button" class="categoria" [class.activa]="categoria() === c" (click)="categoria.set(c)">
+        {{ c }}
+      </button>
+    }
+  </div>
+}
+
 @if (cargando()) {
   <mat-spinner diameter="36"></mat-spinner>
+} @else if (visibles().length === 0) {
+  <p class="vacio">
+    {{ datos().length === 0 ? 'Todavía no hay libros en el catálogo.' : 'Ningún libro coincide con la búsqueda.' }}
+  </p>
 } @else {
-  <table mat-table [dataSource]="datos()" class="tabla mat-elevation-z1">
-    <ng-container matColumnDef="id">
-      <th mat-header-cell *matHeaderCellDef>ID</th>
-      <td mat-cell *matCellDef="let item">{{ item.id }}</td>
-    </ng-container>
-    <ng-container matColumnDef="titulo">
-      <th mat-header-cell *matHeaderCellDef>Título</th>
-      <td mat-cell *matCellDef="let item">{{ item.titulo }}</td>
-    </ng-container>
-    <ng-container matColumnDef="autor">
-      <th mat-header-cell *matHeaderCellDef>Autor</th>
-      <td mat-cell *matCellDef="let item">
-        {{ item.autorNombre || (item.autor ? (item.autor.nombre + ' ' + item.autor.apellido) : ('#' + item.autorId)) }}
-      </td>
-    </ng-container>
-    <ng-container matColumnDef="categoria">
-      <th mat-header-cell *matHeaderCellDef>Categoría</th>
-      <td mat-cell *matCellDef="let item">
-        {{ item.categoriaNombre || (item.categoria ? item.categoria.nombre : ('#' + item.categoriaId)) }}
-      </td>
-    </ng-container>
-    <ng-container matColumnDef="disponibilidad">
-      <th mat-header-cell *matHeaderCellDef>Disponibilidad</th>
-      <td mat-cell *matCellDef="let item">
-        <mat-chip [color]="item.cantidadDisponible > 0 ? 'primary' : 'warn'" highlighted>
-          {{ item.cantidadDisponible }} / {{ item.cantidadTotal }}
-        </mat-chip>
-      </td>
-    </ng-container>
-    <ng-container matColumnDef="acciones">
-      <th mat-header-cell *matHeaderCellDef>Acciones</th>
-      <td mat-cell *matCellDef="let item">
-        <button mat-icon-button (click)="editar(item)" aria-label="Editar">
-          <mat-icon>edit</mat-icon>
-        </button>
-        <button mat-icon-button color="warn" (click)="eliminar(item)" aria-label="Eliminar">
-          <mat-icon>delete</mat-icon>
-        </button>
-      </td>
-    </ng-container>
-    <tr mat-header-row *matHeaderRowDef="columnas"></tr>
-    <tr mat-row *matRowDef="let row; columns: columnas;"></tr>
-  </table>
-
-  @if (datos().length === 0) {
-    <p class="vacio">No hay libros registrados todavía.</p>
-  }
+  <ul class="estante">
+    @for (libro of visibles(); track libro.id) {
+      <li class="libro">
+        <app-portada [isbn]="libro.isbn" [titulo]="libro.titulo" [autor]="nombreAutor(libro)" />
+        <div class="ficha">
+          <h2 class="titulo" [title]="libro.titulo">{{ libro.titulo }}</h2>
+          <p class="autor">{{ nombreAutor(libro) }}</p>
+          <p class="meta">
+            <span class="estado" [class.agotado]="libro.cantidadDisponible === 0">
+              {{ libro.cantidadDisponible === 0 ? 'Sin ejemplares' : libro.cantidadDisponible + ' de ' + libro.cantidadTotal + ' disponibles' }}
+            </span>
+          </p>
+          @if (auth.tieneRol('TRABAJADOR')) {
+            <div class="acciones">
+              <button mat-icon-button (click)="editar(libro)" [attr.aria-label]="'Editar ' + libro.titulo">
+                <mat-icon>edit</mat-icon>
+              </button>
+              @if (auth.tieneRol('ADMIN')) {
+                <button mat-icon-button (click)="eliminar(libro)" [attr.aria-label]="'Eliminar ' + libro.titulo">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              }
+            </div>
+          }
+        </div>
+      </li>
+    }
+  </ul>
 }

@@ -6,12 +6,14 @@ import { MatButtonModule } from '@angular/material/button';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
-import { AuthService } from '../../core/auth/auth.service';
+import { AuthService, RolUsuario } from '../../core/auth/auth.service';
 
 interface ItemMenu {
   ruta: string;
   etiqueta: string;
   icono: string;
+  /** Rol mínimo para ver el enlace; sin valor = visible para todos (catálogo público). */
+  minRol?: RolUsuario;
 }
 
 interface GrupoMenu {
@@ -55,16 +57,16 @@ export class LayoutComponent {
     {
       titulo: 'Circulación',
       items: [
-        { ruta: '/prestamos', etiqueta: 'Préstamos', icono: 'swap_horiz' },
-        { ruta: '/usuarios', etiqueta: 'Lectores', icono: 'badge' },
-        { ruta: '/notificaciones', etiqueta: 'Notificaciones', icono: 'notifications' }
+        { ruta: '/prestamos', etiqueta: 'Préstamos', icono: 'swap_horiz', minRol: 'INVITADO' },
+        { ruta: '/usuarios', etiqueta: 'Lectores', icono: 'badge', minRol: 'TRABAJADOR' },
+        { ruta: '/notificaciones', etiqueta: 'Notificaciones', icono: 'notifications', minRol: 'INVITADO' }
       ]
     },
     {
       titulo: 'Mensajería',
       items: [
-        { ruta: '/mensajeria', etiqueta: 'RabbitMQ', icono: 'hub' },
-        { ruta: '/kafka', etiqueta: 'Kafka', icono: 'stream' }
+        { ruta: '/mensajeria', etiqueta: 'RabbitMQ', icono: 'hub', minRol: 'TRABAJADOR' },
+        { ruta: '/kafka', etiqueta: 'Kafka', icono: 'stream', minRol: 'TRABAJADOR' }
       ]
     }
   ];
@@ -75,6 +77,14 @@ export class LayoutComponent {
       .pipe(map((resultado) => resultado.matches)),
     { initialValue: false }
   );
+
+  /** Grupos con solo los enlaces que el rol actual puede usar; los grupos vacíos se ocultan. */
+  protected gruposVisibles(): GrupoMenu[] {
+    const visible = (item: ItemMenu) => !item.minRol || !this.auth.isEnabled || this.auth.tieneRol(item.minRol);
+    return this.grupos
+      .map((grupo) => ({ ...grupo, items: grupo.items.filter(visible) }))
+      .filter((grupo) => grupo.items.length > 0);
+  }
 
   protected etiquetaRol(rol: string): string {
     return { ADMIN: 'Administrador', TRABAJADOR: 'Trabajador', INVITADO: 'Invitado' }[rol] ?? rol;
