@@ -1,7 +1,8 @@
 # Contrato API Kafka consumido por el frontend
 
 Fuente: contrato entregado por el equipo de backend. El navegador **no habla el protocolo Kafka**:
-publica y consulta eventos a través de los microservicios Spring Boot, siempre con el JWT de Entra ID.
+publica y consulta eventos a través de los microservicios Spring Boot, siempre con el JWT de Firebase
+y pasando por el API Manager (`biblioteca-gateway`).
 
 ## Bases y autenticación
 
@@ -11,11 +12,12 @@ publica y consulta eventos a través de los microservicios Spring Boot, siempre 
 | Admin Kafka (`biblioteca-admin-kafka`)   | `http://localhost:8081` | `/api/kafka/**`                                                                                           |
 | Admin Rabbit (`biblioteca-admin-rabbit`) | `http://localhost:8082` | `/api/rabbit/**` (sin cambios)                                                                            |
 
-En `src/environments/` esas bases son `apiUrl`, `kafkaAdminUrl` y `rabbitAdminUrl`.
+Desde el front, las tres se consumen por el gateway en el mismo origen (`/api/...`); en
+`src/environments/` las bases son `apiUrl`, `kafkaAdminUrl` y `rabbitAdminUrl` (vacías = mismo origen).
 `kafkaUiUrl` (`http://localhost:8085`) es solo un enlace visual: el front no consume la API de Kafka UI
 ni le envía el JWT.
-`MsalInterceptor` adjunta `Authorization: Bearer <token>` a `{base}/api/*` en las tres bases y
-`authRequiredInterceptor` exige sesión antes de enviar la petición. CORS permitido: `http://localhost:4200`.
+`jwt.interceptor` adjunta `Authorization: Bearer <ID token de Firebase>` a toda llamada `{base}/api/*`.
+Las pantallas de Kafka exigen rol **Trabajador** (ver y publicar); crear o borrar tópicos exige **Administrador**.
 
 ## Tópicos declarados por el backend
 
@@ -66,8 +68,8 @@ Las métricas incluyen `eventsPerMinute`, `failures`, `committedOffsets`, `lagBy
 
 ## Flujo de demostración desde el front
 
-1. Levantar `docker-compose.yml`, `docker-compose.kafka.yml`, `docker-compose.kafka-ui.yml` y `docker-compose.backend.yml`.
-2. Iniciar sesión con Entra ID en `http://localhost:4200` (mismo flujo OAuth 2.0/OIDC de la EV2).
+1. Levantar todo con `levantar-todo.ps1` desde el repo del backend.
+2. Iniciar sesión como trabajador o administrador en `http://localhost:8088`.
 3. Abrir **Streaming (Kafka) → Tópicos**: ver los 4 tópicos con 3/3 y su configuración; crear
    `biblioteca.demo` y aumentar sus particiones.
 4. Abrir **Consumer groups**: ver `biblioteca-notificaciones`, `biblioteca-prestamos` y `biblioteca-dlt`

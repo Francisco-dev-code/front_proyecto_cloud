@@ -1,6 +1,7 @@
 # Contrato API: microservicio administrador de RabbitMQ y notificaciones
 
-Todas las rutas se consumen vía API Gateway: `{apiUrl}/api/...` con `Authorization: Bearer <JWT de Entra ID>`.
+Todas las rutas se consumen vía el API Manager (`biblioteca-gateway`): `{apiUrl}/api/...` con `Authorization: Bearer <ID token de Firebase>`.
+Ver y publicar exige rol **Trabajador**; crear o borrar colas, exchanges y bindings exige **Administrador**.
 Errores: cuerpo JSON `{ "message": "..." }` (el frontend lo muestra al usuario).
 
 ## Administrador (`/api/rabbit`)
@@ -35,4 +36,4 @@ Errores: cuerpo JSON `{ "message": "..." }` (el frontend lo muestra al usuario).
 5. Publicar un mensaje inválido (el consumidor lo rechaza) → llega a `dlq.queue` y el backend lo registra en logs.
 6. Eliminar bindings, colas y exchanges desde la UI para demostrar la gestión completa.
 
-> CORS en backend/API Gateway: permitir el origen del frontend, los métodos GET/POST/DELETE y el header `Authorization`.
+> Con nginx o el proxy de `ng serve`, front y API comparten origen: no hace falta configurar CORS.
